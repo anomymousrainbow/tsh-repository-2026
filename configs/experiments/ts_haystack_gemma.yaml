@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2026 Anonymous Authors
+# SPDX-License-Identifier: CC-BY-NC-4.0
+#
+# Example experiment: TS-Haystack with Gemma 3 1B backbone
+# To use the 270M variant, change model_id to google/gemma-3-270m
+# To use the 4B variant, change model_id to google/gemma-3-4b-pt
+
+name: ts_haystack_gemma3_1b
+seed: 42
+
+# ------------------------------------------------------------------------------
+# Dataset Configuration
+# ------------------------------------------------------------------------------
+dataset:
+  name: ts_haystack_cot
+  data_dir: data/capture24/ts_haystack/tasks
+  split: train
+  extra_kwargs:
+    tasks: all
+    context_lengths_seconds: [2.56, 10, 100]   # Three smallest lengths
+
+# ------------------------------------------------------------------------------
+# Model Configuration (OpenTSLM-Flamingo)
+# ------------------------------------------------------------------------------
+model:
+  architecture: flamingo
+
+  encoder:
+    type: cnn_tokenizer
+    patch_size: 4
+    embed_dim: 128
+    trained_patches: 2500                  # 100s * 100Hz / 4
+    max_patches: 3500                      # trained_patches + 1000 buffer
+
+  projector:
+    type: perceiver_resampler
+    num_latents: 64
+
+  extra_kwargs:
+    cross_attn_every_n_layers: 1
+    freeze_lm_embeddings: false
+
+# ------------------------------------------------------------------------------
+# Backbone Configuration
+# ------------------------------------------------------------------------------
+backbone:
+  name: gemma
+  model_id: google/gemma-3-1b-pt
+  hf_checkpoint_repo: null
+  hf_checkpoint_file: model_checkpoint.pt
+
+# ------------------------------------------------------------------------------
+# Training Configuration
+# ------------------------------------------------------------------------------
+training:
+  backbone_training: freeze
+  batch_size: 2
+  num_epochs: 30
+
+  learning_rate:
+    default: 2.0e-4
+
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.03
+
+  early_stopping:
+    enabled: true
+    patience: 2
+    metric: val_loss
+    mode: min
+
+  logging:
+    log_every_n_steps: 10
+    eval_every_n_steps: 100
+    wandb:
+      enabled: true
+      project: ts-haystack
+      entity: null
+
+  checkpointing:
+    save_every_n_steps: 10000
+    save_best: true
+    metric: val_loss
+    mode: min
+
+  dataloader:
+    num_workers: 2
+    prefetch_factor: 2
+    pin_memory: true
+
+# ------------------------------------------------------------------------------
+# Runtime Configuration
+# ------------------------------------------------------------------------------
+runtime:
+  output_dir: results
+  run_name: flamingo_gemma_test
+  resume_from: null
+  max_samples: null

@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: 2026 Anonymous Authors
+# SPDX-License-Identifier: CC-BY-NC-4.0
+#
+# DeepFusion with Chronos-2 frozen encoder + Qwen3-0.6B backbone
+# TS-Haystack with contexts up to 1h — comparable to ts_haystack_qwen.yaml
+# Usage: .venv/bin/python3 main.py --config configs/experiments/deep_fusion_chronos2_qwen_lora.yaml --no-wandb
+
+name: deep_fusion_chronos2_qwen_lora
+seed: 42
+
+# ------------------------------------------------------------------------------
+# Dataset Configuration
+# ------------------------------------------------------------------------------
+dataset:
+  name: ts_haystack_cot
+  data_dir: data/capture24/ts_haystack/tasks
+  split: train
+  extra_kwargs:
+    tasks: all
+    context_lengths_seconds: [2.56, 10, 100, 1000, 3600]
+
+# ------------------------------------------------------------------------------
+# Model Configuration (DeepFusion)
+# ------------------------------------------------------------------------------
+model:
+  architecture: deep_fusion
+
+  encoder:
+    type: chronos2
+    model_id: amazon/chronos-2
+    freeze: true
+
+  extra_kwargs:
+    scales: [1, 4, 16]
+    cross_attn_every_n_layers: 1
+    cross_attn_heads: 8
+    cross_attn_dim_head: 64
+    freeze_lm_embeddings: true
+
+# ------------------------------------------------------------------------------
+# Backbone Configuration
+# ------------------------------------------------------------------------------
+backbone:
+  name: qwen
+  model_id: Qwen/Qwen3-0.6B
+
+# ------------------------------------------------------------------------------
+# Training Configuration
+# ------------------------------------------------------------------------------
+training:
+  backbone_training: lora
+  batch_size: 2
+  num_epochs: 30
+
+  learning_rate:
+    default: 2.0e-4
+
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.03
+
+  early_stopping:
+    enabled: true
+    patience: 5
+    metric: val_loss
+    mode: min
+
+  logging:
+    log_every_n_steps: 10
+    eval_every_n_steps: 100
+    wandb:
+      enabled: true
+      project: ts-haystack
+
+  checkpointing:
+    save_every_n_steps: 3000
+    save_best: true
+    metric: val_loss
+    mode: min
+
+  dataloader:
+    num_workers: 2
+    prefetch_factor: 2
+    pin_memory: true
+
+# ------------------------------------------------------------------------------
+# Runtime Configuration
+# ------------------------------------------------------------------------------
+runtime:
+  output_dir: results
+  run_name: deep_fusion_chronos2_qwen_lora
+  max_samples: null

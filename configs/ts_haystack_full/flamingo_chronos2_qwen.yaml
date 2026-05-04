@@ -1,0 +1,67 @@
+# Flamingo + Chronos-2 frozen encoder + Qwen3-0.6B — TS-Haystack full run
+# Aligned with chatts, deep_fusion, and mamba_fusion configs for head-to-head comparison
+
+name: ts_haystack_full_flamingo_chronos2_qwen
+seed: 42
+
+dataset:
+  name: ts_haystack_cot
+
+model:
+  architecture: flamingo
+
+  encoder:
+    type: chronos2
+    model_id: amazon/chronos-2
+    freeze: true
+
+  projector:
+    type: perceiver_resampler
+    num_latents: 64
+
+  extra_kwargs:
+    cross_attn_every_n_layers: 1
+    freeze_lm_embeddings: false
+
+backbone:
+  name: qwen
+  model_id: Qwen/Qwen3-0.6B
+
+training:
+  backbone_training: freeze
+  batch_size: 2
+  num_epochs: 30
+
+  learning_rate:
+    default: 2.0e-4
+
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.03
+
+  early_stopping:
+    enabled: true
+    patience: 5
+    metric: val_loss
+    mode: min
+
+  logging:
+    wandb:
+      enabled: true
+      project: ts_haystack_h2h
+
+  checkpointing:
+    save_every_n_steps: 3000
+    save_best: true
+    metric: val_loss
+    mode: min
+
+  dataloader:
+    num_workers: 2
+    prefetch_factor: 2
+    pin_memory: true
+
+runtime:
+  output_dir: results
+  run_name: ts_haystack_full_flamingo_chronos2_qwen
+  max_samples: null

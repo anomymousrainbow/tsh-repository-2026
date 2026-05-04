@@ -1,0 +1,70 @@
+# AFLEC GRPO — Chronos-2 frozen encoder + Qwen3-0.6B
+# Starts from SFT checkpoint and refines with real classifier feedback
+
+name: aflec_grpo_chronos2_qwen
+seed: 42
+
+dataset:
+  name: ts_haystack_aflec_sft
+
+model:
+  architecture: aflec
+
+  encoder:
+    type: chronos2
+    model_id: amazon/chronos-2
+    freeze: true
+
+  projector:
+    type: perceiver_resampler
+    num_latents: 64
+
+  extra_kwargs:
+    cross_attn_every_n_layers: 1
+    freeze_lm_embeddings: false
+    max_bout_queries: 3
+    classifier:
+      checkpoint_path: results/classifier/best_classifier.pt
+    grpo:
+      group_size: 4
+      kl_coeff: 0.1
+      temperature: 0.7
+      max_new_tokens: 1000
+      reward_weights:
+        answer_correct: 1.0
+        format_valid: 0.2
+        classifier_used: 0.1
+        efficiency_penalty: 0.05
+
+backbone:
+  name: qwen
+  model_id: Qwen/Qwen3-0.6B
+
+training:
+  backbone_training: lora
+  batch_size: 1
+  num_epochs: 3
+
+  learning_rate:
+    default: 1.0e-5
+
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.03
+
+  logging:
+    wandb:
+      enabled: true
+      project: ts_haystack_h2h_grpo
+
+  dataloader:
+    num_workers: 2
+    prefetch_factor: 2
+    pin_memory: true
+
+runtime:
+  output_dir: results
+  run_name: aflec_grpo_chronos2_qwen
+  resume_from: results/ts_haystack_full_aflec_chronos2_qwen/best_model.pt
+  resume_weights_only: true
+  max_samples: null

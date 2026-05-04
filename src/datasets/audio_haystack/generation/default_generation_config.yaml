@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# Default config for the Audio-Haystack QA generation pipeline.
+#
+# Stage 1 (already done) emitted the soundscape pool at
+#   data/audio_haystack/output/<context_dir>/<split>/<idx>/{wav,jams,txt}.
+# This config drives Stage 2: read the pool, derive QA pairs.
+
+global:
+  seed: 42
+  # Mean QA pairs per soundscape — multiplied by pool size to get the
+  # per-(task, ctx, split) sample target. With a 400-soundscape train pool
+  # at 100s and 10 active tasks, this yields ~16 000 train rows per ctx.
+  n_qa_per_soundscape: 4
+  output_dir: data/audio_haystack/qa_tasks
+  audio_output_root: data/audio_haystack/output
+  # Anomaly pool — separate dir, every soundscape contains exactly one
+  # out-of-vocabulary event. Used by anomaly_detection (positive side) and
+  # anomaly_localization. Set to null/empty to disable the two anomaly tasks.
+  anomaly_audio_output_root: data/audio_haystack/output_anomalies
+
+context_lengths_seconds: [100, 900, 1800, 3600]
+
+splits: [train, val, test]
+
+tasks:
+  existence:           {enabled: true}
+  localization:        {enabled: true}
+  counting:            {enabled: true}
+  ordering:            {enabled: true}
+  antecedent:          {enabled: true, antecedent_silence_threshold_s: 5.0}
+  comparison:          {enabled: true}
+  multi_hop:           {enabled: true}
+  state_query:         {enabled: true}
+  anomaly_detection:    {enabled: true}
+  anomaly_localization: {enabled: true}

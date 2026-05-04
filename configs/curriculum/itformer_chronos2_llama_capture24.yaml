@@ -1,0 +1,119 @@
+# Curriculum training: ITFormer + Chronos-2 + Llama 3.2 1B on Capture24 Classification
+# Sequential training from shorter to longer contexts: 2.56s → 10s → 30s → 60s → 300s
+# WillettsSpecific2018 label scheme (10 classes) at 50Hz
+# Budget per stage: 80k train, 15k val, 15k test (stratified)
+#
+# Usage: .venv/bin/python3 main.py --config configs/curriculum/itformer_chronos2_qwen_capture24.yaml
+
+name: curriculum_itformer_chronos2_llama_capture24
+seed: 42
+
+# ------------------------------------------------------------------------------
+# Dataset Configuration (base — overridden per stage)
+# ------------------------------------------------------------------------------
+dataset:
+  name: capture24_curriculum
+  extra_kwargs:
+    effective_hz: 50
+    label_scheme: WillettsSpecific2018
+    max_samples: 80000
+    stratified: true
+
+# ------------------------------------------------------------------------------
+# Model Configuration (ITFormer with Chronos-2 encoder)
+# ------------------------------------------------------------------------------
+model:
+  architecture: itformer
+
+  encoder:
+    type: chronos2
+    model_id: amazon/chronos-2
+    freeze: true
+    multi_variable: true
+
+  extra_kwargs:
+    it_d_model: 896
+    it_n_heads: 16
+    it_layers: 2
+    it_dropout: 0.1
+    prefix_num: 25
+    freeze_ts_encoder: true
+
+# ------------------------------------------------------------------------------
+# Backbone Configuration
+# ------------------------------------------------------------------------------
+backbone:
+  name: llama
+  model_id: meta-llama/Llama-3.2-1B-Instruct
+
+# ------------------------------------------------------------------------------
+# Training Configuration
+# ------------------------------------------------------------------------------
+training:
+  backbone_training: freeze
+  batch_size: 2
+  num_epochs: 50
+
+  learning_rate:
+    default: 5.0e-5
+
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.03
+
+  optimizer:
+    type: adamw
+
+  early_stopping:
+    enabled: true
+    patience: 5
+    metric: val_loss
+    mode: min
+
+  logging:
+    log_every_n_steps: 10
+    wandb:
+      enabled: true
+      project: ts-haystack-tsalm
+
+  checkpointing:
+    save_every_n_steps: 10000
+    save_best: true
+    metric: val_loss
+    mode: min
+
+  dataloader:
+    num_workers: 2
+    prefetch_factor: 2
+    pin_memory: true
+
+# ------------------------------------------------------------------------------
+# Runtime Configuration
+# ------------------------------------------------------------------------------
+runtime:
+  output_dir: results
+  run_name: curriculum_itformer_chronos2_llama_capture24
+
+# ------------------------------------------------------------------------------
+# Curriculum Configuration
+# ------------------------------------------------------------------------------
+curriculum:
+  enabled: true
+  initial_checkpoint: null
+  wandb_group: curriculum_itformer_llama_capture24
+
+  stages:
+    - name: stage_30s
+      dataset:
+        extra_kwargs:
+          context_length_seconds: 30
+
+    - name: stage_60s
+      dataset:
+        extra_kwargs:
+          context_length_seconds: 60
+
+    - name: stage_300s
+      dataset:
+        extra_kwargs:
+          context_length_seconds: 300
